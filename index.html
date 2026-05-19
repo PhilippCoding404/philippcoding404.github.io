@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VORTEX-9 · Verschlüsselungssystem</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Share+Tech+Mono&family=Rajdhani:wght@400;600&family=JetBrains+Mono&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:   #050c17;
+  --surf: #0a1525;
+  --bdr:  #0f2040;
+  --bdr2: #1a3050;
+  --cyan: #00f0ff;
+  --dim:  #1a3a55;
+  --txt:  #a0c8e0;
+  --tdim: #2a5070;
+  --err:  #ff3366;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--txt);
+  font-family: 'Rajdhani', 'Share Tech Mono', monospace;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image:
+    linear-gradient(rgba(0,240,255,.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,240,255,.04) 1px, transparent 1px);
+  background-size: 44px 44px;
+  pointer-events: none; z-index: 0;
+}
+
+.scanbar {
+  position: fixed; left: 0; right: 0; top: 0; height: 2px;
+  background: linear-gradient(90deg, transparent, #00f0ff55, transparent);
+  animation: scan 5s linear infinite;
+  pointer-events: none; z-index: 999;
+}
+@keyframes scan { 0%{top:0} 100%{top:100%} }
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: #1a3050; border-radius: 3px; }
+
+.wrap { position: relative; z-index: 1; max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+
+/* ── Header ── */
+header { text-align: center; padding: 48px 24px 24px; border-bottom: 1px solid var(--bdr); }
+.logo { font-family: 'Orbitron', monospace; font-weight: 900; font-size: clamp(40px,8vw,68px); letter-spacing: .04em; line-height: 1; }
+.logo .v { color: var(--cyan); text-shadow: 0 0 20px var(--cyan), 0 0 55px #00f0ff66; }
+.logo .o { color: #007799; }
+.logo .n { color: #003355; font-size: .72em; }
+.subtitle { color: var(--tdim); font-size: 11px; letter-spacing: .3em; margin: 10px 0 16px; }
+.badges { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.badge { background: var(--surf); border: 1px solid var(--bdr2); color: var(--dim); font-size: 10px; letter-spacing: .12em; padding: 3px 10px; border-radius: 2px; }
+
+/* ── Mode bar ── */
+.mode-bar { display: flex; justify-content: center; gap: 14px; padding: 20px 24px; }
+.mode-btn { background: var(--surf); border: 1px solid var(--bdr2); color: var(--tdim); padding: 10px 30px; font-size: 13px; letter-spacing: .15em; cursor: pointer; border-radius: 4px; font-family: inherit; transition: all .2s; }
+.mode-btn.active { background: #001830; border-color: var(--cyan); color: var(--cyan); box-shadow: 0 0 14px #00f0ff44, inset 0 0 12px #00f0ff11; }
+
+/* ── Main grid ── */
+.main { display: grid; grid-template-columns: 1fr 210px 1fr; gap: 18px; padding: 0 0 30px; }
+@media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+
+.col { display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 7px; }
+.label-row { display: flex; align-items: center; gap: 8px; }
+.lbl { font-size: 11px; letter-spacing: .22em; color: var(--dim); }
+.ks-tag { margin-left: auto; font-size: 10px; letter-spacing: .15em; font-weight: 700; }
+.meta { font-size: 10px; color: var(--tdim); letter-spacing: .08em; }
+.meta2 { font-size: 10px; color: var(--tdim); margin-left: auto; }
+.input-wrap { position: relative; }
+
+input[type="text"], input[type="password"], textarea {
+  background: #070f1c; border: 1px solid var(--bdr2); color: var(--txt);
+  padding: 10px 14px; font-size: 13px; font-family: 'Share Tech Mono', monospace;
+  border-radius: 4px; outline: none; width: 100%;
+  transition: border-color .2s, box-shadow .2s;
+}
+input[type="password"] { padding-right: 44px; }
+input:focus, textarea:focus {
+  border-color: var(--cyan);
+  box-shadow: 0 0 14px #00f0ff33, inset 0 0 8px #00f0ff0d;
+}
+textarea { resize: vertical; line-height: 1.7; }
+
+.eye-btn { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); background: none; border: none; cursor: pointer; font-size: 16px; opacity: .5; transition: opacity .2s; }
+.eye-btn:hover { opacity: 1; }
+
+.meter { display: flex; gap: 5px; }
+.m-bar { flex: 1; height: 3px; border-radius: 2px; transition: all .3s; background: #0f1e30; }
+
+.run-btn {
+  background: linear-gradient(135deg,#001522,#002a40);
+  border: 1px solid var(--cyan); color: var(--cyan);
+  padding: 14px 20px; font-size: 12px; letter-spacing: .18em;
+  cursor: pointer; border-radius: 4px;
+  box-shadow: 0 0 18px #00f0ff44;
+  font-family: 'Orbitron', monospace; font-weight: 700; transition: all .2s;
+}
+.run-btn:hover:not(:disabled) { box-shadow: 0 0 32px #00f0ff66, inset 0 0 16px #00f0ff1a; transform: translateY(-1px); }
+.run-btn:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; transform: none; }
+
+.stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.stat { background: var(--surf); border: 1px solid var(--bdr); border-radius: 4px; padding: 9px 12px; }
+.stat-l { font-size: 9px; letter-spacing: .15em; color: var(--tdim); margin-bottom: 3px; }
+.stat-v { font-size: 16px; font-family: 'Orbitron', monospace; color: #00aabb; font-weight: 700; }
+
+/* ── Viz ── */
+.viz { background: #070f1c; border: 1px solid var(--bdr2); border-radius: 6px; padding: 14px 12px; display: flex; flex-direction: column; }
+.viz-head { font-size: 9px; letter-spacing: .2em; color: var(--tdim); margin-bottom: 10px; }
+.v-step { padding: 4px 0 4px 14px; border-left: 1px solid var(--bdr); position: relative; transition: all .15s; }
+.v-step.active { border-left: 2px solid var(--cyan); padding-left: 13px; }
+.v-step.done { }
+.v-dot { position: absolute; left: -5px; top: 50%; transform: translateY(-50%); width: 8px; height: 8px; border-radius: 50%; background: #0f1e30; transition: all .2s; }
+.v-step.active .v-dot { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+.v-step.done   .v-dot { background: #004466; }
+.v-label { font-size: 10px; letter-spacing: .1em; color: #1e3a50; transition: color .15s; }
+.v-step.active .v-label { color: var(--cyan); }
+.v-step.done   .v-label { color: #2a6080; }
+.v-sub { font-size: 8px; letter-spacing: .04em; color: #0f1e2a; }
+.v-step.active .v-sub { color: #007fa0; }
+.viz-divider { border-top: 1px solid var(--bdr); margin: 10px 0; }
+.note-title { font-size: 9px; letter-spacing: .18em; color: var(--tdim); margin-bottom: 5px; }
+.note-text  { font-size: 9px; color: #1a3a50; line-height: 1.6; }
+
+/* ── Output ── */
+.out-box {
+  background: #040d16; border: 1px solid #00f0ff44; color: var(--cyan);
+  padding: 14px; font-family: 'JetBrains Mono','Courier New',monospace;
+  font-size: 11px; border-radius: 4px; word-break: break-all;
+  line-height: 1.9; min-height: 160px; letter-spacing: .03em;
+  box-shadow: inset 0 0 20px #00f0ff0a; animation: flicker .08s ease;
+}
+@keyframes flicker { 0%,100%{opacity:1} 50%{opacity:.82} }
+
+.out-ph { border: 1px solid var(--bdr); border-radius: 4px; padding: 16px; min-height: 160px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.hex-grid { display: grid; grid-template-columns: repeat(9,1fr); gap: 5px; width: 100%; }
+.hex-cell { font-size: 9px; color: var(--cyan); font-family: monospace; text-align: center; }
+.wait-txt { color: #1a3050; font-size: 11px; letter-spacing: .1em; }
+.err-box  { background: #12000a; border: 1px solid var(--err); color: #ff6688; padding: 13px 16px; border-radius: 4px; font-size: 12px; }
+.out-meta { font-size: 10px; color: var(--tdim); letter-spacing: .07em; }
+.act-row  { display: flex; gap: 10px; }
+.act-btn  { background: var(--surf); border: 1px solid var(--bdr2); color: var(--dim); padding: 7px 18px; font-size: 10px; letter-spacing: .12em; cursor: pointer; border-radius: 3px; font-family: inherit; transition: all .2s; }
+.act-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+.swap-btn { margin-left: auto; background: transparent; border: 1px solid var(--bdr2); color: var(--dim); padding: 3px 10px; font-size: 10px; letter-spacing: .1em; cursor: pointer; border-radius: 3px; font-family: inherit; transition: all .2s; }
+.swap-btn:hover { border-color: var(--cyan); color: var(--cyan); }
+
+/* ── Detail box ── */
+.detail-box   { background: var(--surf); border: 1px solid var(--bdr); border-radius: 5px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.detail-title { font-size: 9px; letter-spacing: .2em; color: var(--tdim); }
+.detail-row   { border-left: 2px solid var(--bdr2); padding-left: 10px; }
+.detail-name  { font-size: 11px; color: #00aabb; font-family: 'Share Tech Mono', monospace; }
+.detail-desc  { font-size: 10px; color: #2a4a60; line-height: 1.5; }
+
+footer { border-top: 1px solid var(--bdr); padding: 16px 24px; display: flex; justify-content: space-between; font-size: 10px; color: #1a3050; letter-spacing: .1em; flex-wrap: wrap; gap: 6px; }
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="scanbar"></div>
+
+<header>
+  <div class="logo"><span class="v">V</span><span class="o">ORTEX</span><span class="n">-9</span></div>
+  <p class="subtitle">KLASSIFIZIERTES VERSCHLÜSSELUNGSSYSTEM · 9-RUNDEN POLYALPHABETISCHE BLOCKCHIFFRE</p>
+  <div class="badges">
+    <span class="badge">EIGENER KDF</span>
+    <span class="badge">9 RUNDEN</span>
+    <span class="badge">DUALER S-BOX</span>
+    <span class="badge">CASCADE DIFFUSION</span>
+    <span class="badge">ZYKLISCHE VERSCHIEBUNG</span>
+    <span class="badge">POST-PROCESSING</span>
+  </div>
+</header>
+
+<div class="mode-bar">
+  <button class="mode-btn active" id="btn-enc" onclick="setMode('encrypt')">🔒 VERSCHLÜSSELN</button>
+  <button class="mode-btn"        id="btn-dec" onclick="setMode('decrypt')">🔓 ENTSCHLÜSSELN</button>
+</div>
+
+<div class="wrap">
+<div class="main">
+
+  <!-- LEFT -->
+  <div class="col">
+    <div class="field">
+      <div class="label-row">
+        <span class="lbl">⬡ SCHLÜSSEL</span>
+        <span class="ks-tag" id="ks-label" style="color:#2a3a4a">—</span>
+      </div>
+      <div class="input-wrap">
+        <input type="password" id="key-input" placeholder="Geheimschlüssel eingeben…" oninput="onKeyInput()" autocomplete="off">
+        <button class="eye-btn" id="eye-btn" onclick="toggleEye()">👁</button>
+      </div>
+      <div class="meter">
+        <div class="m-bar" id="mb1"></div>
+        <div class="m-bar" id="mb2"></div>
+        <div class="m-bar" id="mb3"></div>
+        <div class="m-bar" id="mb4"></div>
+      </div>
+      <div class="meta" id="key-meta">0 Zeichen · ~0 Bit Entropie</div>
+    </div>
+
+    <div class="field">
+      <div class="label-row">
+        <span class="lbl" id="input-lbl">⬡ KLARTEXT</span>
+        <span class="meta2" id="char-count">0 Z · 0 B</span>
+      </div>
+      <textarea id="msg-input" rows="7" placeholder="Nachricht eingeben…" oninput="onMsgInput()"></textarea>
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="runCipher()" disabled>⚡ JETZT VERSCHLÜSSELN</button>
+
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-l">RUNDEN</div><div class="stat-v">9</div></div>
+      <div class="stat"><div class="stat-l">OPERATIONEN</div><div class="stat-v" id="s-ops">0</div></div>
+      <div class="stat"><div class="stat-l">S-BOX PÄSSE</div><div class="stat-v">2</div></div>
+      <div class="stat"><div class="stat-l">SCHLÜSSELBITS</div><div class="stat-v" id="s-kbits">0 bit</div></div>
+    </div>
+  </div>
+
+  <!-- CENTER -->
+  <div class="viz">
+    <div class="viz-head">CIPHER PIPELINE</div>
+    <div id="pipeline"></div>
+    <div class="viz-divider"></div>
+    <div class="note-title">ALGORITHMUS</div>
+    <div class="note-text">
+      Jede Runde kombiniert nichtlineare S-Box-Substitution, schlüsselabhängige
+      XOR-Schicht, kaskadierende Rotationsdiffusion und zyklische Byte-Permutation.
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="col">
+    <div class="field">
+      <div class="label-row">
+        <span class="lbl" id="out-lbl">⬡ VERSCHLÜSSELT</span>
+        <button class="swap-btn hidden" id="swap-btn" onclick="swapIO()">↕ TAUSCHEN</button>
+      </div>
+
+      <div class="out-ph" id="out-ph">
+        <div class="hex-grid" id="hex-grid"></div>
+        <div class="wait-txt">Warte auf Eingabe…</div>
+      </div>
+      <div class="err-box hidden" id="err-box"></div>
+      <div class="out-box hidden" id="out-box"></div>
+      <div class="out-meta hidden" id="out-meta"></div>
+      <div class="act-row hidden" id="act-row">
+        <button class="act-btn" onclick="copyOut()">⎘ KOPIEREN</button>
+        <button class="act-btn" onclick="clearOut()">✕ LÖSCHEN</button>
+      </div>
+    </div>
+
+    <div class="detail-box">
+      <div class="detail-title">WIE ES FUNKTIONIERT</div>
+      <div class="detail-row"><div class="detail-name">SubBytes</div><div class="detail-desc">Doppelpass S-Box — schlüsselabhängig in beide Richtungen permutiert.</div></div>
+      <div class="detail-row"><div class="detail-name">AddRoundKey</div><div class="detail-desc">XOR jedes Bytes mit dem expandierten Schlüsselstrom der aktuellen Runde.</div></div>
+      <div class="detail-row"><div class="detail-name">CascadeDiff</div><div class="detail-desc">byte[i] ⊕= rotL(byte[i−1], r) — vollständige Vorwärtsdiffusion.</div></div>
+      <div class="detail-row"><div class="detail-name">CyclicShift</div><div class="detail-desc">Zyklische Rotation des Arrays um einen schlüsselabhängigen Offset.</div></div>
+      <div class="detail-row"><div class="detail-name">FinalXOR</div><div class="detail-desc">Letzte XOR-Schicht mit separatem Schlüsselmaterial nach allen Runden.</div></div>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<footer>
+  <span>VORTEX-9 · Benutzerdefinierte Polyalphabetische Blockchiffre</span>
+  <span style="color:#1a3050">Nur für Bildungszwecke · Kein Produktionseinsatz</span>
+</footer>
+
+<script>
+'use strict';
+
+// ══════════════════════════════════════════════
+//  VORTEX-9 ENGINE
+// ══════════════════════════════════════════════
+
+function xkdf(keyStr, length) {
+  if (length <= 0) return [];
+  const kb = Array.from(new TextEncoder().encode(keyStr || '\x00'));
+  let a = 0x67452301, b = 0xEFCDAB89, c = 0x98BADCFE, d = 0x10325476;
+  for (let i = 0; i < kb.length; i++) {
+    a = (a ^ (kb[i] << ((i * 7) & 31))) >>> 0;
+    b = Math.imul(b + kb[i], 0x9E3779B9) >>> 0;
+    c = (c ^ a) >>> 0;
+    d = ((d + c) ^ b) >>> 0;
+  }
+  const out = [];
+  for (let ki = 0; out.length < length; ki++) {
+    a = (a + d) >>> 0; a = ((a << 13) | (a >>> 19)) >>> 0;
+    b = (b ^ a ^ kb[ki % kb.length]) >>> 0;
+    c = (c + b) >>> 0; c = ((c << 7) | (c >>> 25)) >>> 0;
+    d = (d ^ c) >>> 0; b = ((b << 17) | (b >>> 15)) >>> 0;
+    out.push(a & 0xFF, (b >>> 8) & 0xFF, (c >>> 16) & 0xFF, (d >>> 24) & 0xFF);
+  }
+  return out.slice(0, length);
+}
+
+function makeSBox(seed) {
+  const s = Array.from({length: 256}, (_, i) => i);
+  let j = 0;
+  for (let i = 0; i < 256; i++) {
+    j = (j + s[i] + seed[i % seed.length]) & 0xFF;
+    [s[i], s[j]] = [s[j], s[i]];
+  }
+  let k = 0;
+  for (let i = 255; i >= 0; i--) {
+    k = (k + s[i] + seed[(255 - i) % seed.length] + i) & 0xFF;
+    [s[i], s[k]] = [s[k], s[i]];
+  }
+  return s;
+}
+
+function invertBox(box) {
+  const inv = new Array(256);
+  box.forEach((v, i) => { inv[v] = i; });
+  return inv;
+}
+
+function rotL(byte, n) {
+  const r = n & 7;
+  return ((byte << r) | (byte >>> (8 - r))) & 0xFF;
+}
+
+const ROUNDS = 9;
+
+function vortexEncrypt(msg, key) {
+  let bytes = Array.from(new TextEncoder().encode(msg));
+  const n = bytes.length;
+  if (n === 0) return '';
+  const km = xkdf(key, n * ROUNDS + 256 + n);
+  const sb = makeSBox(km.slice(n * ROUNDS, n * ROUNDS + 256));
+  for (let r = 0; r < ROUNDS; r++) {
+    const rk  = km.slice(r * n, (r + 1) * n);
+    const rot = (r + 1) & 7;
+    for (let i = 0; i < n; i++) bytes[i] = sb[bytes[i]];
+    for (let i = 0; i < n; i++) bytes[i] = bytes[i] ^ rk[i];
+    for (let i = 1; i < n; i++) bytes[i] = (bytes[i] ^ rotL(bytes[i - 1], rot)) & 0xFF;
+    const sh = rk[0] % n;
+    if (sh > 0) bytes = [...bytes.slice(sh), ...bytes.slice(0, sh)];
+  }
+  const fk = km.slice(n * ROUNDS + 256);
+  bytes = bytes.map((b, i) => b ^ fk[i]);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  const b64 = btoa(bin);
+  // Silent ∆-segmentation
+  const seg = Math.ceil(b64.length / 4);
+  const parts = [];
+  for (let i = 0; i < 4; i++) {
+    const chunk = b64.slice(i * seg, (i + 1) * seg);
+    if (chunk.length > 0) parts.push(chunk);
+  }
+  return parts.join('\u2206');
+}
+
+function vortexDecrypt(ct, key) {
+  // Silent: strip ∆ separators first
+  const b64 = ct.trim().split('\u2206').join('');
+  let bin;
+  try { bin = atob(b64); }
+  catch { throw new Error('Ungültiger Ciphertext — Base64-Format erwartet'); }
+  let bytes = Array.from(bin).map(ch => ch.charCodeAt(0));
+  const n = bytes.length;
+  if (n === 0) return '';
+  const km = xkdf(key, n * ROUNDS + 256 + n);
+  const sb = makeSBox(km.slice(n * ROUNDS, n * ROUNDS + 256));
+  const ib = invertBox(sb);
+  const fk = km.slice(n * ROUNDS + 256);
+  bytes = bytes.map((b, i) => b ^ fk[i]);
+  for (let r = ROUNDS - 1; r >= 0; r--) {
+    const rk  = km.slice(r * n, (r + 1) * n);
+    const rot = (r + 1) & 7;
+    const sh  = rk[0] % n;
+    if (sh > 0) bytes = [...bytes.slice(n - sh), ...bytes.slice(0, n - sh)];
+    for (let i = n - 1; i >= 1; i--) bytes[i] = (bytes[i] ^ rotL(bytes[i - 1], rot)) & 0xFF;
+    for (let i = 0; i < n; i++) bytes[i] = bytes[i] ^ rk[i];
+    for (let i = 0; i < n; i++) bytes[i] = ib[bytes[i]];
+  }
+  try {
+    return new TextDecoder('utf-8', {fatal: true}).decode(new Uint8Array(bytes));
+  } catch {
+    throw new Error('Entschlüsselung fehlgeschlagen — falscher Schlüssel?');
+  }
+}
+
+// ══════════════════════════════════════════════
+//  Pipeline definitions (no ∆ mention)
+// ══════════════════════════════════════════════
+const ENC_STEPS = [
+  'KEY EXPANSION',
+  ...Array.from({length: ROUNDS}, (_, i) => `ROUND ${i + 1}`),
+  'FINALER XOR',
+  'OUTPUT ENCODING',
+];
+const DEC_STEPS = [
+  'INPUT DECODING',
+  'KEY EXPANSION',
+  ...Array.from({length: ROUNDS}, (_, i) => `ROUND ${i + 1}`),
+  'FINALER XOR',
+];
+
+// ══════════════════════════════════════════════
+//  State
+// ══════════════════════════════════════════════
+let currentMode   = 'encrypt';
+let isRunning     = false;
+let currentOutput = '';
+
+// ── Build hex placeholder ──
+(function() {
+  const grid = document.getElementById('hex-grid');
+  for (let i = 0; i < 72; i++) {
+    const span = document.createElement('span');
+    span.className = 'hex-cell';
+    span.textContent = ((i * 137 + 42) & 0xFF).toString(16).padStart(2, '0');
+    span.style.opacity = (0.08 + (i * 7 % 13) * 0.025).toFixed(2);
+    grid.appendChild(span);
+  }
+})();
+
+// ── Build pipeline ──
+function buildPipeline(steps, activeIdx, isDone) {
+  const container = document.getElementById('pipeline');
+  container.innerHTML = '';
+  steps.forEach((label, idx) => {
+    const isRound = currentMode === 'encrypt'
+      ? (idx >= 1 && idx <= ROUNDS)
+      : (idx >= 2 && idx <= ROUNDS + 1);
+    const active = (activeIdx === idx);
+    const done   = isDone;
+
+    const div = document.createElement('div');
+    div.className = 'v-step' + (active ? ' active' : '') + (done ? ' done' : '');
+
+    const dot = document.createElement('div');
+    dot.className = 'v-dot';
+
+    const lbl = document.createElement('div');
+    lbl.className = 'v-label';
+    lbl.textContent = label;
+
+    div.appendChild(dot);
+    div.appendChild(lbl);
+
+    if (isRound) {
+      const sub = document.createElement('div');
+      sub.className = 'v-sub';
+      sub.textContent = currentMode === 'encrypt'
+        ? 'Sub \u2192 Add \u2192 Diff \u2192 Shift'
+        : 'Shift \u2192 Diff \u2192 Add \u2192 Sub';
+      div.appendChild(sub);
+    }
+
+    container.appendChild(div);
+  });
+}
+
+// ── Mode ──
+function setMode(m) {
+  currentMode = m;
+  document.getElementById('btn-enc').classList.toggle('active', m === 'encrypt');
+  document.getElementById('btn-dec').classList.toggle('active', m === 'decrypt');
+  document.getElementById('input-lbl').textContent = m === 'encrypt' ? '⬡ KLARTEXT' : '⬡ CIPHERTEXT';
+  document.getElementById('out-lbl').textContent   = m === 'encrypt' ? '⬡ VERSCHLÜSSELT' : '⬡ ENTSCHLÜSSELT';
+  document.getElementById('msg-input').placeholder = m === 'encrypt' ? 'Nachricht eingeben…' : 'Ciphertext einfügen…';
+  document.getElementById('run-btn').textContent   = m === 'encrypt' ? '⚡ JETZT VERSCHLÜSSELN' : '⚡ JETZT ENTSCHLÜSSELN';
+  clearOut();
+  buildPipeline(m === 'encrypt' ? ENC_STEPS : DEC_STEPS, -1, false);
+}
+
+// ── Key input ──
+function onKeyInput() {
+  const key = document.getElementById('key-input').value;
+  const ks  = key.length === 0 ? 0 : key.length < 8 ? 1 : key.length < 16 ? 2 : key.length < 32 ? 3 : 4;
+  const colors = ['#2a3a4a','#ff4466','#ffaa00','#00cc66','#00f0ff'];
+  const labels = ['\u2014','SCHWACH','MÄSSIG','STARK','MAX'];
+  const c = colors[ks];
+  document.getElementById('ks-label').textContent = labels[ks];
+  document.getElementById('ks-label').style.color = c;
+  for (let i = 1; i <= 4; i++) {
+    const bar = document.getElementById('mb' + i);
+    bar.style.background  = ks >= i ? c : '#0f1e30';
+    bar.style.boxShadow   = ks >= i ? `0 0 6px ${c}88` : 'none';
+  }
+  document.getElementById('key-meta').textContent = `${key.length} Zeichen · ~${key.length * 8} Bit Entropie`;
+  document.getElementById('s-kbits').textContent  = `${key.length * 8} bit`;
+  updateBtn();
+}
+
+// ── Msg input ──
+function onMsgInput() {
+  const txt   = document.getElementById('msg-input').value;
+  const bytes = new TextEncoder().encode(txt).length;
+  document.getElementById('char-count').textContent = `${txt.length} Z · ${bytes} B`;
+  document.getElementById('s-ops').textContent = (bytes * ROUNDS * 4 + bytes).toLocaleString('de-DE');
+  updateBtn();
+}
+
+function updateBtn() {
+  const has = document.getElementById('msg-input').value.trim().length > 0;
+  document.getElementById('run-btn').disabled = isRunning || !has;
+}
+
+function toggleEye() {
+  const inp = document.getElementById('key-input');
+  const btn = document.getElementById('eye-btn');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+  btn.textContent = inp.type === 'password' ? '👁' : '🙈';
+}
+
+// ── Run ──
+async function runCipher() {
+  if (isRunning) return;
+  const msg = document.getElementById('msg-input').value.trim();
+  if (!msg) return;
+  const key   = document.getElementById('key-input').value;
+  const steps = currentMode === 'encrypt' ? ENC_STEPS : DEC_STEPS;
+  const rb    = document.getElementById('run-btn');
+
+  isRunning = true;
+  clearOut();
+  updateBtn();
+
+  for (let i = 0; i < steps.length; i++) {
+    buildPipeline(steps, i, false);
+    rb.textContent = `VERARBEITE… ${steps[i]}`;
+    await sleep(60);
+  }
+  buildPipeline(steps, -1, false);
+
+  try {
+    const result = currentMode === 'encrypt'
+      ? vortexEncrypt(msg, key)
+      : vortexDecrypt(msg, key);
+    showOutput(result);
+    buildPipeline(steps, -1, true);
+  } catch(e) {
+    showError(e.message);
+  }
+
+  isRunning = false;
+  rb.textContent = currentMode === 'encrypt' ? '⚡ JETZT VERSCHLÜSSELN' : '⚡ JETZT ENTSCHLÜSSELN';
+  updateBtn();
+}
+
+function showOutput(text) {
+  currentOutput = text;
+  show('out-box'); show('out-meta'); show('act-row'); show('swap-btn');
+  hide('out-ph'); hide('err-box');
+  document.getElementById('out-box').textContent  = text;
+  document.getElementById('out-meta').textContent =
+    `${text.length} Zeichen · ${currentMode === 'encrypt' ? 'VORTEX-9 Ausgabeformat' : 'UTF-8 dekodiert'}`;
+}
+
+function showError(msg) {
+  hide('out-ph'); hide('out-box'); hide('out-meta'); hide('act-row'); hide('swap-btn');
+  show('err-box');
+  document.getElementById('err-box').textContent = '⚠ ' + msg;
+}
+
+function clearOut() {
+  currentOutput = '';
+  show('out-ph');
+  hide('out-box'); hide('err-box'); hide('out-meta'); hide('act-row'); hide('swap-btn');
+}
+
+function copyOut() {
+  if (!currentOutput) return;
+  navigator.clipboard.writeText(currentOutput).then(() => {
+    const btn = document.querySelector('#act-row .act-btn');
+    const orig = btn.textContent;
+    btn.textContent = '✓ KOPIERT';
+    setTimeout(() => btn.textContent = orig, 2000);
+  });
+}
+
+function swapIO() {
+  document.getElementById('msg-input').value = currentOutput;
+  onMsgInput();
+  clearOut();
+  setMode(currentMode === 'encrypt' ? 'decrypt' : 'encrypt');
+}
+
+const show = id => document.getElementById(id).classList.remove('hidden');
+const hide = id => document.getElementById(id).classList.add('hidden');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ── Init ──
+buildPipeline(ENC_STEPS, -1, false);
+</script>
+</body>
+</html>
